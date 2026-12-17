@@ -62,7 +62,7 @@ jobs:
               except Exception: pass
               return f
           src=chosen['thumb'][2]
-          thumb=ImageOps.fit(src,(1200,630),method=Image.LANCZOS,centering=(0.5,0.28))
+          thumb=ImageOps.fit(src,(1200,630),method=Image.LANCZOS,centering=(0.5,0.31))
           overlay=Image.new('RGBA',(1200,630),(0,0,0,0))
           d=ImageDraw.Draw(overlay)
           d.rectangle([0,430,1200,630],fill=(8,12,32,205))
