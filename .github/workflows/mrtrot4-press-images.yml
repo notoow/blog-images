@@ -1,0 +1,96 @@
+name: mrtrot4-press-images
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/mrtrot4-press-images.yml'
+permissions:
+  contents: write
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build press images
+        run: |
+          pip install -q pillow requests
+          python3 << 'PY'
+          import re, io, requests
+          from urllib.parse import urljoin, urlparse
+          from PIL import Image, ImageDraw, ImageFont, ImageOps
+          H={'User-Agent':'Mozilla/5.0'}
+          pages={
+            'thumb':'https://www.tvchosun.com/pressroom/pressroom_001/722209/detail.cstv',
+            'body':'https://www.tvchosun.com/pressroom/pressroom_001/722210/detail.cstv'}
+          def candidates(url):
+              html=requests.get(url,headers=H,timeout=30).text
+              raw=re.findall(r"[^\s\"'<>\\]+?\.(?:jpg|jpeg|png)(?:\?[^\s\"'<>\\]*)?",html,re.I)
+              out=[]
+              for r in raw:
+                  r=r.strip('()')
+                  u=urljoin(url,r)
+                  if 'tvchosun' not in urlparse(u).netloc: continue
+                  low=u.lower()
+                  if any(k in low for k in ['logo','btn','icon','banner','footer','header']): continue
+                  if u not in out: out.append(u)
+              return out
+          cand={k:candidates(v) for k,v in pages.items()}
+          common=set(cand['thumb']) & set(cand['body'])
+          print('common excluded',common)
+          chosen={}
+          for key,urls in cand.items():
+              best=None
+              for u in urls:
+                  if u in common: continue
+                  try:
+                      data=requests.get(u,headers=H,timeout=30).content
+                      im=Image.open(io.BytesIO(data)); im.load()
+                  except Exception as e:
+                      print(key,'skip',u,e); continue
+                  print(key,u,im.size,len(data))
+                  if im.width<500 or im.height<280: continue
+                  score=im.width*im.height
+                  if best is None or score>best[0]: best=(score,u,im.convert('RGB'))
+              if best is None: raise SystemExit('no press image for '+key)
+              chosen[key]=best
+              print('CHOSEN',key,best[1],best[2].size)
+          font_url='https://github.com/google/fonts/raw/main/ofl/notosanskr/NotoSansKR%5Bwght%5D.ttf'
+          open('/tmp/font.ttf','wb').write(requests.get(font_url,headers=H,timeout=60).content)
+          def font(sz):
+              f=ImageFont.truetype('/tmp/font.ttf',sz)
+              try: f.set_variation_by_axes([800])
+              except Exception: pass
+              return f
+          src=chosen['thumb'][2]
+          thumb=ImageOps.fit(src,(1200,630),method=Image.LANCZOS,centering=(0.5,0.28))
+          overlay=Image.new('RGBA',(1200,630),(0,0,0,0))
+          d=ImageDraw.Draw(overlay)
+          d.rectangle([0,430,1200,630],fill=(8,12,32,205))
+          d.rectangle([0,430,1200,440],fill=(220,30,60,255))
+          thumb=Image.alpha_composite(thumb.convert('RGBA'),overlay).convert('RGB')
+          d=ImageDraw.Draw(thumb)
+          d.text((64,458),'미스터트롯4 1회 결과',font=font(62),fill=(255,255,255))
+          d.text((64,536),'올하트 명단 총정리',font=font(42),fill=(255,214,64))
+          d.text((1000,578),'사진=TV조선',font=font(24),fill=(220,220,220))
+          thumb.save('mrtrot4-ep1-20261218-press-thumb.jpg',quality=92)
+          body=chosen['body'][2]
+          if body.width>1200:
+              body=body.resize((1200,int(body.height*1200/body.width)),Image.LANCZOS)
+          body.save('mrtrot4-ep1-20261218-press-photo.jpg',quality=92)
+          with open('mrtrot4-ep1-20261218-press-source.txt','w',encoding='utf-8') as f:
+              f.write('미스터트롯4 1회 결과 글 사진 출처 기록\n')
+              f.write('썸네일: TV조선 프레스룸 보도자료 10981 (김성주 MC 사진), 사진=TV조선\n')
+              f.write('보도자료 URL: '+pages['thumb']+'\n')
+              f.write('원본 사진 URL: '+chosen['thumb'][1]+'\n')
+              f.write('본문: TV조선 프레스룸 보도자료 10982 (마스터 심사 장면), 사진=TV조선\n')
+              f.write('보도자료 URL: '+pages['body']+'\n')
+              f.write('원본 사진 URL: '+chosen['body'][1]+'\n')
+          print('done',thumb.size,body.size)
+          PY
+      - name: Commit images
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add mrtrot4-ep1-20261218-press-thumb.jpg mrtrot4-ep1-20261218-press-photo.jpg mrtrot4-ep1-20261218-press-source.txt
+          git diff --cached --quiet || git commit -m 'Add TV Chosun press images for mrtrot4 ep1'
+          git push
