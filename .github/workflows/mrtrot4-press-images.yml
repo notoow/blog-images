@@ -36,7 +36,6 @@ jobs:
               return out
           cand={k:candidates(v) for k,v in pages.items()}
           common=set(cand['thumb']) & set(cand['body'])
-          print('common excluded',common)
           chosen={}
           for key,urls in cand.items():
               best=None
@@ -73,16 +72,18 @@ jobs:
           d.text((64,536),'올하트 명단 총정리',font=font(42),fill=(255,214,64))
           d.text((1000,578),'사진=TV조선',font=font(24),fill=(220,220,220))
           thumb.save('mrtrot4-ep1-20261218-press-thumb.jpg',quality=92)
-          body=chosen['body'][2]
-          if body.width>1200:
+          body_src=chosen['body'][2]
+          w,h=body_src.size
+          body=body_src.crop((0,int(h*0.500),w,int(h*0.6667)))
+          if body.width!=1200:
               body=body.resize((1200,int(body.height*1200/body.width)),Image.LANCZOS)
           body.save('mrtrot4-ep1-20261218-press-photo.jpg',quality=92)
           with open('mrtrot4-ep1-20261218-press-source.txt','w',encoding='utf-8') as f:
               f.write('미스터트롯4 1회 결과 글 사진 출처 기록\n')
-              f.write('썸네일: TV조선 프레스룸 보도자료 10981 (김성주 MC 사진), 사진=TV조선\n')
+              f.write('썸네일: TV조선 프레스룸 보도자료 10981 마스터 심사 장면, 사진=TV조선\n')
               f.write('보도자료 URL: '+pages['thumb']+'\n')
               f.write('원본 사진 URL: '+chosen['thumb'][1]+'\n')
-              f.write('본문: TV조선 프레스룸 보도자료 10982 (마스터 심사 장면), 사진=TV조선\n')
+              f.write('본문: TV조선 프레스룸 보도자료 10982 하트 램프 심사 장면, 사진=TV조선\n')
               f.write('보도자료 URL: '+pages['body']+'\n')
               f.write('원본 사진 URL: '+chosen['body'][1]+'\n')
           print('done',thumb.size,body.size)
