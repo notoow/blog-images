@@ -1,0 +1,44 @@
+name: worldfeed-images
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/worldfeed-images.yml'
+permissions:
+  contents: write
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download free photos and make GIFs
+        run: |
+          curl -L 'https://images.pexels.com/photos/4238483/pexels-photo-4238483.jpeg?auto=compress&cs=tinysrgb&w=1200' -o worldfeed-01-creative-thumb.jpg
+          curl -L 'https://images.pexels.com/photos/30812808/pexels-photo-30812808.jpeg?auto=compress&cs=tinysrgb&w=1200' -o worldfeed-01-creative-photo.jpg
+          curl -L 'https://images.pexels.com/photos/45201/kitty-cat-kitten-pet-45201.jpeg?auto=compress&cs=tinysrgb&w=1200' -o worldfeed-02-cat-thumb.jpg
+          curl -L 'https://images.pexels.com/photos/416160/pexels-photo-416160.jpeg?auto=compress&cs=tinysrgb&w=1200' -o worldfeed-02-cat-photo.jpg
+          python3 -m pip install -q pillow
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw, ImageFont
+          def cover(p,w=1200,h=800):
+              im=Image.open(p).convert('RGB'); s=max(w/im.width,h/im.height); im=im.resize((int(im.width*s),int(im.height*s)))
+              x=(im.width-w)//2; y=(im.height-h)//2; return im.crop((x,y,x+w,y+h))
+          def gif(a,b,out,label):
+              frames=[]
+              for p in (a,b):
+                  im=cover(p,900,600); d=ImageDraw.Draw(im); d.rectangle([0,500,900,600],fill=(11,61,145))
+                  d.text((36,532),label,fill='white',font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',34))
+                  frames.append(im)
+              frames[0].save(out,save_all=True,append_images=frames[1:],duration=1400,loop=0)
+          cover('worldfeed-01-creative-thumb.jpg').save('worldfeed-01-creative-thumb.jpg',quality=88)
+          cover('worldfeed-02-cat-thumb.jpg').save('worldfeed-02-cat-thumb.jpg',quality=88)
+          gif('worldfeed-01-creative-thumb.jpg','worldfeed-01-creative-photo.jpg','worldfeed-01-creative.gif','CREATIVE DM = OFFERING')
+          gif('worldfeed-02-cat-thumb.jpg','worldfeed-02-cat-photo.jpg','worldfeed-02-cat.gif','KNOCK KNOCK, CATS!')
+          PY
+      - name: Commit images
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add worldfeed-*.jpg worldfeed-*.gif
+          git commit -m 'Add worldfeed images' || exit 0
+          git push
